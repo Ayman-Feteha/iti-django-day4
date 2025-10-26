@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - Store Management{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h3 class="mb-0"><i class="fas fa-exclamation-triangle"></i> {{ title }}</h3>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <h5><i class="fas fa-warning"></i> Warning!</h5>
+                    <p>You are about to delete the following product:</p>
+                </div>
+                
+                <div class="card bg-light">
+                    <div class="card-body">
+                        {% if product.image %}
+                            <div class="text-center mb-3">
+                                <img src="{{ product.image.url }}" alt="{{ product.name }}" class="img-fluid" style="max-height: 200px;">
+                            </div>
+                        {% endif %}
+                        
+                        <h5>{{ product.name }}</h5>
+                        <p class="text-success"><strong>Price:</strong> ${{ product.price }}</p>
+                        <p><strong>Quantity:</strong> {{ product.quantity }}</p>
+                        <p><strong>Orders:</strong> {{ product.orders.count }} total orders</p>
+                        
+                        {% if product.orders.exists %}
+                            <div class="alert alert-danger">
+                                <strong>Note:</strong> This product has existing orders. Deleting it will also remove all associated order records.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <form method="post" class="mt-4">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-6">
+                            <a href="{% url 'product:detail' product.pk %}" class="btn btn-secondary btn-block">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                        </div>
+                        <div class="col-6">
+                            <button type="submit" class="btn btn-danger btn-block">
+                                <i class="fas fa-trash"></i> Delete Product
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+
+{% block title %}Order #{{ order.pk }} - Store Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0"><i class="fas fa-shopping-cart"></i> Order #{{ order.pk }}</h3>
+                <span class="badge badge-{% if order.status == 'pending' %}warning{% elif order.status == 'confirmed' %}info{% elif order.status == 'shipped' %}primary{% elif order.status == 'delivered' %}success{% else %}danger{% endif %} badge-lg">
+                    {{ order.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5><i class="fas fa-user"></i> Customer Information</h5>
+                        <p><strong>Name:</strong> {{ order.user_name }}</p>
+                        <p><strong>Email:</strong> {{ order.email }}</p>
+                        <p><strong>Address:</strong><br>{{ order.address|linebreaks }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h5><i class="fas fa-info-circle"></i> Order Details</h5>
+                        <p><strong>Order Date:</strong> {{ order.created_at|date:"M d, Y H:i" }}</p>
+                        <p><strong>Last Updated:</strong> {{ order.updated_at|date:"M d, Y H:i" }}</p>
+                        <p><strong>Status:</strong> 
+                            <span class="badge badge-{% if order.status == 'pending' %}warning{% elif order.status == 'confirmed' %}info{% elif order.status == 'shipped' %}primary{% elif order.status == 'delivered' %}success{% else %}danger{% endif %}">
+                                {{ order.get_status_display }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <h5><i class="fas fa-box"></i> Product Information</h5>
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-3">
+                                {% if order.product.image %}
+                                    <img src="{{ order.product.image.url }}" alt="{{ order.product.name }}" 
+                                         class="img-fluid rounded" style="max-height: 100px;">
+                                {% else %}
+                                    <div class="bg-secondary text-white text-center py-3 rounded">
+                                        <i class="fas fa-image"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-9">
+                                <h6>{{ order.product.name }}</h6>
+                                <p class="mb-1"><strong>Unit Price:</strong> ${{ order.product.price }}</p>
+                                <p class="mb-1"><strong>Quantity Ordered:</strong> {{ order.product_quantity }}</p>
+                                <p class="mb-0 text-success"><strong>Total Price:</strong> ${{ order.total_price }}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <div class="btn-group w-100" role="group">
+                        <a href="{% url 'order:list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Orders
+                        </a>
+                        
+                        <a href="{% url 'product:detail' order.product.pk %}" class="btn btn-outline-info">
+                            <i class="fas fa-box"></i> View Product
+                        </a>
+                        
+                        {% if user.is_authenticated %}
+                            <a href="{% url 'order:update' order.pk %}" class="btn btn-primary">
+                                <i class="fas fa-edit"></i> Edit Order
+                            </a>
+                            
+                            {% if order.status not in 'cancelled,delivered' %}
+                                <a href="{% url 'order:cancel' order.pk %}" class="btn btn-outline-danger" 
+                                   onclick="return confirm('Are you sure you want to cancel this order?')">
+                                    <i class="fas fa-times"></i> Cancel Order
+                                </a>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Order Summary -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-receipt"></i> Order Summary</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <td>{{ order.product.name }}</td>
+                        <td class="text-right">${{ order.product.price }}</td>
+                    </tr>
+                    <tr>
+                        <td>Quantity</td>
+                        <td class="text-right">× {{ order.product_quantity }}</td>
+                    </tr>
+                    <hr>
+                    <tr class="font-weight-bold text-success">
+                        <td>Total</td>
+                        <td class="text-right">${{ order.total_price }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Status History -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="fas fa-history"></i> Order Status</h5>
+            </div>
+            <div class="card-body">
+                <div class="timeline">
+                    <div class="timeline-item {% if order.status == 'pending' or order.status == 'confirmed' or order.status == 'shipped' or order.status == 'delivered' %}completed{% endif %}">
+                        <i class="fas fa-clock text-warning"></i>
+                        <h6>Order Placed</h6>
+                        <p class="text-muted">{{ order.created_at|date:"M d, Y H:i" }}</p>
+                    </div>
+                    
+                    {% if order.status != 'pending' and order.status != 'cancelled' %}
+                        <div class="timeline-item {% if order.status == 'confirmed' or order.status == 'shipped' or order.status == 'delivered' %}completed{% endif %}">
+                            <i class="fas fa-check text-info"></i>
+                            <h6>Order Confirmed</h6>
+                            <p class="text-muted">Processing...</p>
+                        </div>
+                    {% endif %}
+                    
+                    {% if order.status == 'shipped' or order.status == 'delivered' %}
+                        <div class="timeline-item completed">
+                            <i class="fas fa-truck text-primary"></i>
+                            <h6>Order Shipped</h6>
+                            <p class="text-muted">On the way...</p>
+                        </div>
+                    {% endif %}
+                    
+                    {% if order.status == 'delivered' %}
+                        <div class="timeline-item completed">
+                            <i class="fas fa-check-circle text-success"></i>
+                            <h6>Order Delivered</h6>
+                            <p class="text-muted">Completed!</p>
+                        </div>
+                    {% endif %}
+                    
+                    {% if order.status == 'cancelled' %}
+                        <div class="timeline-item">
+                            <i class="fas fa-times text-danger"></i>
+                            <h6>Order Cancelled</h6>
+                            <p class="text-muted">{{ order.updated_at|date:"M d, Y H:i" }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.timeline {
+    position: relative;
+}
+
+.timeline-item {
+    padding-left: 3rem;
+    padding-bottom: 2rem;
+    border-left: 2px solid #e9ecef;
+    position: relative;
+}
+
+.timeline-item.completed {
+    border-left-color: #28a745;
+}
+
+.timeline-item:last-child {
+    border-left: none;
+    padding-bottom: 0;
+}
+
+.timeline-item i {
+    position: absolute;
+    left: -10px;
+    top: 0;
+    background: white;
+    padding: 5px;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.timeline-item h6 {
+    margin-bottom: 0.25rem;
+    font-size: 0.9rem;
+}
+
+.timeline-item p {
+    font-size: 0.8rem;
+    margin: 0;
+}
+</style>
+{% endblock %}

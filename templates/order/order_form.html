@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ title }} - Store Management{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0"><i class="fas fa-shopping-cart"></i> {{ title }}</h3>
+            </div>
+            <div class="card-body">
+                {% if available_products %}
+                    <form method="post">
+                        {% csrf_token %}
+                        {% crispy form %}
+                    </form>
+                {% else %}
+                    <div class="alert alert-warning">
+                        <h5><i class="fas fa-exclamation-triangle"></i> No Products Available</h5>
+                        <p>There are no products available for ordering at the moment. Please check back later or contact the administrator.</p>
+                        <a href="{% url 'product:list' %}" class="btn btn-primary">
+                            <i class="fas fa-boxes"></i> View All Products
+                        </a>
+                    </div>
+                {% endif %}
+                
+                <div class="mt-4 pt-4 border-top">
+                    {% if order %}
+                        <div class="row">
+                            <div class="col-md-6">
+                                <a href="{% url 'order:detail' order.pk %}" class="btn btn-outline-primary">
+                                    <i class="fas fa-arrow-left"></i> Back to Order
+                                </a>
+                            </div>
+                            <div class="col-md-6 text-right">
+                                {% if order.status not in 'cancelled,delivered' and user.is_authenticated %}
+                                    <a href="{% url 'order:cancel' order.pk %}" class="btn btn-outline-danger" 
+                                       onclick="return confirm('Are you sure you want to cancel this order?')">
+                                        <i class="fas fa-times"></i> Cancel Order
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{% url 'order:list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Orders
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        {% if available_products %}
+            <!-- Available Products Info -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle"></i> Available Products</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for product in available_products %}
+                            <div class="col-md-6 mb-3">
+                                <div class="card border-left-primary">
+                                    <div class="card-body">
+                                        <h6 class="card-title">{{ product.name }}</h6>
+                                        <p class="card-text">
+                                            <strong>Price:</strong> ${{ product.price }}<br>
+                                            <strong>Available:</strong> {{ product.quantity }} units
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(document).ready(function() {
+    // Product data from Django - clean JavaScript without template syntax
+    var productData = {};
+    
+    {% for product in available_products %}
+    productData[{{ product.pk }}] = {
+        name: "{{ product.name|escapejs }}",
+        price: {{ product.price }},
+        quantity: {{ product.quantity }}
+    };
+    {% endfor %}
+    
+    // Update product info when product selection changes
+    $('#id_product').change(function() {
+        var productId = $(this).val();
+        var $productInfo = $('#product-info');
+        
+        if (productId && productData[productId]) {
+            var product = productData[productId];
+            $productInfo.html(
+                '<strong>Selected Product:</strong> ' + product.name + '<br>' +
+                '<strong>Price:</strong> $' + product.price.toFixed(2) + ' per unit<br>' +
+                '<strong>Available:</strong> ' + product.quantity + ' units'
+            ).show();
+            
+            // Update quantity field max value
+            $('#id_product_quantity').attr('max', product.quantity);
+        } else {
+            $productInfo.hide();
+            $('#id_product_quantity').removeAttr('max');
+        }
+    });
+    
+    // Calculate total when quantity changes
+    $('#id_product_quantity').on('input', function() {
+        const quantity = parseInt($(this).val()) || 0;
+        const productId = $('#id_product').val();
+        
+        if (productId && quantity > 0 && productData[productId]) {
+            const total = (quantity * productData[productId].price).toFixed(2);
+            
+            // Show total in product info
+            let currentInfo = $('#product-info').html();
+            const totalInfo = '<br><strong>Total Price:</strong> $' + total;
+            
+            // Remove existing total info and add new one
+            currentInfo = currentInfo.replace(/<br><strong>Total Price:.*$/g, '');
+            $('#product-info').html(currentInfo + totalInfo);
+        }
+    });
+    
+    // Auto-select product if passed in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const productParam = urlParams.get('product');
+    if (productParam && productData[productParam]) {
+        $('#id_product').val(productParam).trigger('change');
+    }
+});
+</script>
+{% endblock %}
